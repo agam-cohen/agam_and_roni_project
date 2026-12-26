@@ -68,6 +68,8 @@ In total 1,229,391 rows and 5 MB of compressed binary files.
 ### Checks, distributions and limits
 
 - Departure delay is strongly skewed to the right: the median is **−2 minutes** (most flights leave early), the mean is **12.6 minutes**, the 90th percentile is 44 minutes, the 99th percentile is 216 minutes, and 1.5% of flights leave 3 hours late or more. The mean alone is misleading, so the tool uses threshold shares throughout and shows the mean only as one axis among six.
+![Distribution of departure delays in 2024: the median is below zero and a long tail continues to more than 3 hours](img/report/00_distribution.png)
+
 - A script (`scripts/report_numbers.py`) recomputes every number in this report from the website's own data files; the output is in `docs/report-numbers.md`. Its totals match the source files (7,079,061 flights, 20.6% of departures late, 1.36% cancelled).
 - Every view states its population and n, and cells with too few flights (heatmap: fewer than 100, propagation: fewer than 50, calendar: fewer than 5) are drawn grey instead of being coloured.
 - **Limits:** one year only. Ground time is the planned time, not the actual one. A delay also depends on the airport and on traffic, not only on the airline. US data only, so we cannot test flights in Europe or the effect of a security situation. The map shows only the 40 busiest origin airports (all others are grouped as "Other airports" in the airport filter).
@@ -113,14 +115,20 @@ Our target users are private and business travellers who are planning a flight. 
 
 - **Airline reliability.** Earlier versions used a multi-dimensional scatter plot (two chosen measures, size = flights) with a slope chart for two rankings. It answered "which measure ranks an airline differently" only two measures at a time. We compared it with a metrics table, small-multiple bar charts and **parallel coordinates**, and chose parallel coordinates with a linked **heat table**. Parallel coordinates show all six measures in one view (expressiveness: one line = one airline, every axis keeps its own unit), and crossing lines reveal rank changes directly (effectiveness: position is the most accurate channel). Two choices from the lecture make it readable: an **"Up = better"** orientation (the axes where low values are good are inverted, so a reliable airline stays high) and an optional **shared 0–100% scale** to compare magnitudes rather than ranks. The heat table gives the exact values that parallel coordinates do not.
 
+![Design sketch for task 1: two rejected options and the selected parallel coordinates with a heat table (drawn from the real values)](img/sketches/task1_airlines.png)
+
 ![Earlier prototype: reliability scatter plot with a slope chart, two measures at a time](img/prototype/04_reliability_scatter.png)
 
 - **The snowball effect.** Earlier versions showed one line by the aircraft's flight number, split only by the first flight's delay, with a diverging heatmap of minutes passed on. Following the instructor's feedback, the view is now **multi-dimensional**: a **spaghetti chart** where the user chooses what one line stands for (airline, origin airport, month, weekday or first-flight delay) and can split it into **small multiples** (by first-flight delay or season). All lines are muted grey and the user highlights the ones of interest, the hybrid recommended in the time-visualization lecture. A **"Change vs 1st flight"** option indexes every line to zero, so the user compares how much the delay grows rather than where each group starts. We rejected a Sankey diagram (unreadable after four flights) and a scatter plot of 5.1 million connections (too dense).
 - **Propagation heatmaps.** The earlier heatmap used a diverging scale around zero (minutes gained or lost). Following the instructor's feedback, it is now **two heatmaps with measures between 0 and 100%** on a fixed scale: "% of next departures 15+ minutes late" and "% of the incoming delay passed on". A fixed 0–100 scale shows where values are high in absolute terms, not only relative to their neighbours.
 
+![Design sketch for task 2: Sankey and the earlier single line with a diverging heatmap rejected; spaghetti chart with two 0–100 % heatmaps selected](img/sketches/task2_snowball.png)
+
 ![Earlier prototype: diverging propagation heatmap (replaced by two 0–100 % measures)](img/prototype/02_propagation_heatmap.png)
 
 - **Time and place.** For time patterns we compared a multi-series line chart (seven tangled lines) and a radial clock (angles are compared less accurately) with a **heatmap** of departure hour × a row the user chooses (weekday, month, airline or airport), with marginal bars for the row and hour totals. For place we chose a **symbol map** (circle area = flights, colour = risk), as in the Red Alert example from the lecture, over a choropleth, because states are not a meaningful unit for airports. For unusual days we chose a **calendar heatmap**, which aligns weekdays and weeks, over a daily line chart.
+
+![Design sketch for task 3: radial clock, tangled lines, choropleth and daily line rejected; hour heatmap, symbol map and calendar selected](img/sketches/task3_when_where.png)
 
 ### Implementation: marks, channels and interaction
 
@@ -158,15 +166,15 @@ Our target users are private and business travellers who are planning a flight. 
 
 **Exploration path**
 
-1. Open the website (tab 1 opens by default). All six axes point "up = better".
-2. Click the Southwest line: it is high on cancellations and drops to the bottom on the two snowball axes. Click Republic and Alaska to compare.
-3. Brush the "Cancelled" axis below 1.2%: only Southwest, Delta, Hawaiian and SkyWest remain, and their lines separate on the snowball axes.
-4. In the heat table, click the column "Left late after a late incoming plane" to sort: Southwest is 15th.
-5. Switch "Axis scales" to "Shared 0–100 %": the differences on lateness and cancellations shrink to a few points, while the snowball axes still spread from 58% to 87%.
+1. Open the website (tab 1 opens by default). All six axes point "up = better". ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22pin%22%3A%5B13%2C14%2C2%5D%7D))
+2. Click the Southwest line: it is high on cancellations and drops to the bottom on the two snowball axes. Click Republic and Alaska to compare. ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22pin%22%3A%5B13%2C14%2C2%5D%7D))
+3. Brush the "Cancelled" axis below 1.2%: only Southwest, Delta, Hawaiian and SkyWest remain, and their lines separate on the snowball axes. ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22pin%22%3A%5B13%5D%2C%22br%22%3A%7B%22cx%22%3A%5B0.5%2C1.2%5D%7D%7D))
+4. In the heat table, click the column "Left late after a late incoming plane" to sort: Southwest is 15th. ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22sort%22%3A%22snow%22%2C%22pin%22%3A%5B13%5D%7D))
+5. Switch "Axis scales" to "Shared 0–100 %": the differences on lateness and cancellations shrink to a few points, while the snowball axes still spread from 58% to 87%. **Dead end:** for comparing airlines on lateness this scale did not help (all lines look almost flat there), so we went back to the default "Own range". ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22pscale%22%3A%22shared%22%2C%22pin%22%3A%5B13%2C14%2C2%5D%7D))
 
 **Interpretation and uncertainty:** the data supports the claim that no single measure describes reliability. Southwest's pattern fits its network (many short point-to-point legs with short ground times), so a delay has little time to be absorbed. This is an explanation we did not test directly. Differences of 1–2 points in the middle of the table are not meaningful for a traveller. All values are rates over a whole year, so an airline can differ by airport and season: the airport and month filters let the user check this.
 
-**What helped and what was hard:** crossings made rank changes visible at once. The axis inversion needed the explicit "↑ better" label; without it the first reaction was that Southwest is "high" on the snowball axes. With many lines close together, clicking one is hard, so the airline names at the right end and the heat table rows are also clickable.
+**What helped and what was hard:** crossings made rank changes visible at once. With many lines close together, clicking one is hard, so the airline names at the right end and the heat table rows are also clickable.
 
 ## 2. The snowball effect: delays build up, but not for every group
 
@@ -190,11 +198,12 @@ Our target users are private and business travellers who are planning a flight. 
 
 **Exploration path**
 
-1. Open tab 2. The default shows one line per airline; the dashed line is all flights.
-2. Click Southwest and Hawaiian (or use their names at the right end).
-3. Set "Small multiples by" to "How late the first flight was". Our first reading was that late first flights simply stay late; the third panel shows the lines falling instead (a change of direction in our analysis).
-4. Set "One line per" to "Month" and "Values" to "Change vs 1st flight"; highlight Jul and Feb.
-5. In the two heatmaps, hover the cell "15–29 min" × "<30": the same cell is outlined in both maps.
+1. Open tab 2. The default shows one line per airline; the dashed line is all flights. ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22tab%22%3A%22snowball%22%2C%22pin%22%3A%5B13%2C7%5D%7D))
+2. Click Southwest and Hawaiian (or use their names at the right end). ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22tab%22%3A%22snowball%22%2C%22pin%22%3A%5B13%2C7%5D%7D))
+3. Set "Small multiples by" to "How late the first flight was". Our first reading was that late first flights simply stay late; the third panel shows the lines falling instead (a change of direction in our analysis). ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22tab%22%3A%22snowball%22%2C%22facet%22%3A%22fb%22%7D))
+4. Set "One line per" to "Month" and "Values" to "Change vs 1st flight"; highlight Jul and Feb. ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22tab%22%3A%22snowball%22%2C%22lineBy%22%3A%22month%22%2C%22vals%22%3A%22chg%22%2C%22pin2%22%3A%5B7%2C2%5D%7D))
+5. **Dead end:** set "One line per" to "Origin airport": 41 lines overlap and no single airport stands out, so we left the airport question to tab 3 (map) and used the airport filter instead. ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22tab%22%3A%22snowball%22%2C%22lineBy%22%3A%22origin%22%7D))
+6. In the two heatmaps, hover the cell "15–29 min" × "<30": the same cell is outlined in both maps.
 
 **Interpretation and uncertainty:** the build-up is real at the aircraft level, but part of it is a time-of-day effect: later flights also leave at busier hours. Two observations point to a genuine transfer: in the heatmaps, ground time changes the outcome for the same incoming delay, and the first flight separates the lines from the 2nd flight on. The recovery after a very late start may reflect airline actions (swapping aircraft, cancelling a later leg) that the data does not show, and the later legs of such days have smaller n (hollow points mark fewer than 300 departures). We did not separate the hour effect statistically, so the size of the transfer is an upper estimate.
 
@@ -220,10 +229,11 @@ Our target users are private and business travellers who are planning a flight. 
 
 **Exploration path**
 
-1. Open tab 3. The heatmap shows hour × weekday; hover Friday 20:00.
-2. Change "Rows" to "Airline": rows are sorted from best to worst; the Southwest row darkens from left to right.
-3. On the map, click BWI: every view now shows flights from BWI only. Click it again to clear the filter.
-4. Select the months Jun–Aug ("summer" preset) to check that the evening peak holds in summer.
+1. Open tab 3. The heatmap shows hour × weekday; hover Friday 20:00. ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22tab%22%3A%22when%22%7D))
+2. Change "Rows" to "Airline": rows are sorted from best to worst; the Southwest row darkens from left to right. ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22tab%22%3A%22when%22%2C%22rows%22%3A%22carrier%22%7D))
+3. On the map, click BWI: every view now shows flights from BWI only. Click it again to clear the filter. ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22tab%22%3A%22when%22%2C%22org%22%3A23%7D))
+4. **Dead end:** we expected the largest hubs to be the worst, so we first looked at Atlanta (ATL), the busiest airport: at 19.7% it is close to the national average (20.6%). Volume does not explain risk, so we compared colour, not circle size, on the map.
+5. Select the months Jun–Aug ("summer" preset) to check that the evening peak holds in summer. ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22tab%22%3A%22when%22%2C%22mon%22%3A%5B6%2C7%2C8%5D%7D))
 
 **Interpretation and uncertainty:** the hour effect is consistent with Finding 2 (aircraft flying their 4th or 5th leg in the evening). Airport differences also reflect weather, airspace congestion and the airlines that dominate each airport, which this view does not separate. Night hours (00:00–04:00) have few flights and are greyed out where n < 100.
 
@@ -237,7 +247,7 @@ On 19 July 2024, **16.5% of all flights** in the US were cancelled. That day All
 
 ![Calendar for Delta only: four dark days in July](img/report/12_calendar_delta.png)
 
-**Exploration path:** in tab 3, keep "Calendar shows: % cancelled" and click 19 July to see the airlines; then choose only Delta in the airline filter.
+**Exploration path:** in tab 3, keep "Calendar shows: % cancelled" and click 19 July to see the airlines ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22tab%22%3A%22when%22%2C%22day%22%3A201%7D)); then choose only Delta in the airline filter ([open this view](https://agam-cohen.github.io/agam_and_roni_project/#%7B%22tab%22%3A%22when%22%2C%22car%22%3A%5B4%5D%7D)).
 
 # External User Observation
 
@@ -262,7 +272,7 @@ At the end we asked each participant: "What did you learn about flight delays? D
 
 - **Gemini:** brainstorming the first idea for the project, and help finding the first data source (Kaggle).
 - **ChatGPT:** first code for cleaning the data (which columns to keep and which rows with missing values could be dropped). We replaced this code: in the final version cancelled flights are not deleted but marked.
-- **Claude (Anthropic):** suggested richer data sources (BTS with tail numbers); wrote the cleaning and aggregation pipeline, the earlier Streamlit dashboard and, in version 7, the D3 website following our design decisions and the instructor's feedback (parallel coordinates, spaghetti chart, two 0–100% heatmaps, ColorBrewer, filters at the top); wrote the scripts for the report numbers, screenshots, annotations and the 10× benchmark; and helped draft and translate this report.
+- **Claude (Anthropic):** suggested richer data sources (BTS with tail numbers); wrote the cleaning and aggregation pipeline, the earlier Streamlit dashboard and, in version 7, the D3 website following our design decisions and the instructor's feedback (parallel coordinates, spaghetti chart, two 0–100% heatmaps, ColorBrewer, filters at the top); wrote the scripts for the report numbers, screenshots, annotations, the delay distribution figure, the 10× benchmark and the design sketches (`scripts/design_sketches.py` draws them in a hand-drawn style from the website's data; the design choices in them are ours); and helped draft and translate this report.
 
 **Main prompts** (short form): "Search for more data sources on flight delays that will allow better conclusions"; "Download, clean and analyse all the files, upload to GitHub and build a new dashboard"; "Fewer charts, more interaction on each chart, a colour-blind palette, no insight texts"; "Go over all the course presentations and rebuild the project with whatever gives the best and most interactive result: the instructor wants a multi-dimensional snowball, a spaghetti chart, heatmaps with two 0–100 measures and ColorBrewer colours"; "Move the filters from the left side to the top of the page".
 
@@ -271,4 +281,5 @@ At the end we asked each participant: "What did you learn about flight delays? D
 - **Accepted:** the move to BTS, linking by tail number, additive aggregate tables, and the D3 rebuild.
 - **Changed after our own checks:** label overlaps on the map and in the spaghetti chart, noisy night-hour cells, airport labels on top of circles, and the inconsistent "late" threshold (74.5% → 73.1%).
 - **Rejected:** the first code that deleted rows with missing values; a Data tab inside the dashboard; the causes, weather, route and A/B views of the earlier version, which did not serve our three questions.
+- **Direct links:** every "open this view" link stores the whole view state, including brushes on the parallel-coordinate axes, in the address, so each step of an exploration path can be reproduced.
 - **Validation:** every number in this report is recomputed from the website's data files by `scripts/report_numbers.py` and was checked against the text. The tables were rebuilt from the cleaned flights and compared byte by byte with the files the site loads. The screenshots were captured from the website by a script (`tools/capture.js`) and annotated by `tools/annotate.py`, so each one can be reproduced.

@@ -16,7 +16,7 @@ let M, T = {};
 const SCALE = +(new URLSearchParams(location.search).get("scale") || 1) === 10 ? 10 : 1;
 const DEF = {tab:"airlines", car:null, org:-1, mon:[1,2,3,4,5,6,7,8,9,10,11,12], dow:[1,2,3,4,5,6,7], pin:[],
   up:"better", pscale:"indep", order:["a15","a60","cx","mean","snow","pass","vol"], sort:"a15",
-  lineBy:"carrier", facet:"none", yv:"pct", vals:"abs", pin2:[],
+  br:null, lineBy:"carrier", facet:"none", yv:"pct", vals:"abs", pin2:[],
   rows:"dow", meas:"d15", hscale:"fit", cal:"cx", day:null};
 let S = structuredClone(DEF);
 
@@ -152,7 +152,7 @@ function airlineStats(){
     mean: a.an ? a.as/a.an : NaN, snow: a.pn ? a.pd/a.pn*100 : NaN, pass: a.pi ? a.pc/a.pi*100 : NaN, vol: a.f}; })
     .filter(d => d.n >= 200);
 }
-let brushes = {}, hoverCar = null;
+let hoverCar = null;
 function drawAirlines(){
   const main = $("#main");
   main.innerHTML = card("pc", "Which airline is really reliable? Every airline's profile across six reliability measures") + card("ht", "The same airlines as exact values, ranked");
@@ -173,9 +173,9 @@ function drawAirlines(){
     y[k] = d3.scaleLinear().domain(dom).range(flip ? [mt, h - mb] : [h - mb, mt]); if (!(S.pscale==="shared"&&D.pct)) y[k].nice(); }
   const svg = d3.select(el).append("svg").attr("width", w).attr("height", h).attr("role","img").attr("aria-label","Parallel coordinates of airline reliability");
   const pinCol = i => { const j = S.pin.indexOf(i); return j < 0 ? null : PIN[j % 8]; };
-  const active = d => keys.every(k => { const b = brushes[k]; if (!b) return true; const v = y[k](d[k]); return v >= b[0] && v <= b[1]; });
+  const br = S.br || {}; const active = d => keys.every(k => { const b = br[k]; if (!b) return true; return d[k] >= Math.min(b[0], b[1]) && d[k] <= Math.max(b[0], b[1]); });
   const line = d => d3.line()(keys.map(k => [x(k), y[k](d[k])]));
-  const anyBrush = keys.some(k => brushes[k]);
+  const anyBrush = keys.some(k => br[k]);
   const gL = svg.append("g").attr("fill","none");
   const order = [...data].sort((a,b) => (pinCol(a.i)?1:0) - (pinCol(b.i)?1:0));
   const paths = gL.selectAll("path").data(order).join("path").attr("d", line).attr("data-car", d => M.names[d.i])
@@ -196,8 +196,9 @@ function drawAirlines(){
     lines.slice(-3).forEach((ln, j, arr) => t.append("text").attr("y", mt - 26 - (arr.length - 1 - j) * 12).attr("text-anchor","middle").style("font-size","11.5px").style("font-weight",600).style("fill","var(--ink)").text(ln));
     t.append("text").attr("y", mt - 12).attr("text-anchor","middle").style("font-size","10.5px").style("fill","var(--acc)")
       .text(D.good ? (S.up === "better" ? "↑ better" : "↑ higher") : "context");
-    const br = d3.brushY().extent([[-12, mt], [12, h - mb]]).on("end", ev => { brushes[k] = ev.selection; if (!ev.sourceEvent) return; render(); });
-    const bg = g.append("g").attr("class","brush").call(br); if (brushes[k]) bg.call(br.move, brushes[k]);
+    const bz = d3.brushY().extent([[-12, mt], [12, h - mb]]).on("end", ev => { if (!ev.sourceEvent) return; const nb = {...(S.br || {})};
+      if (ev.selection) nb[k] = ev.selection.map(p => +y[k].invert(p).toFixed(2)); else delete nb[k]; S.br = Object.keys(nb).length ? nb : null; render(); });
+    const bg = g.append("g").attr("class","brush").call(bz); if (br[k]) bg.call(bz.move, br[k].map(v => y[k](v)).sort((a, b) => a - b));
     bg.selectAll(".selection").attr("fill","var(--acc)").attr("fill-opacity",.15).attr("stroke","var(--acc)");
   });
   // drag to reorder
@@ -220,7 +221,7 @@ function drawAirlines(){
   const nAct = data.filter(active).length;
   $("#pc-lg").innerHTML = `<span><span class="sw" style="background:var(--ctx)"></span>airline</span>` + (anyBrush ? `<span><span class="sw" style="background:var(--acc)"></span>inside every brush (${nAct})</span> <button class="linkbtn" id="clrBr">clear brushes</button>` : "") +
     S.pin.map((i,j) => `<span><span class="sw" style="background:${PIN[j%8]};height:4px"></span>${esc(M.names[i])}</span>`).join("");
-  if (anyBrush) $("#clrBr").onclick = () => { brushes = {}; render(); };
+  if (anyBrush) $("#clrBr").onclick = () => { S.br = null; render(); };
   $("#pc-how").innerHTML = `<b>How to read:</b> one line per airline; each vertical axis is one measure. With "Up = better", the top of every axis is the reliable end, so a line that stays high is reliable on every measure and a line that drops is weak on that measure. Crossing lines mean two airlines swap rank between measures. <b>Interact:</b> hover a line for its values, click it to highlight (it stays highlighted in view 2), brush an axis to keep only airlines in a range, drag a title to reorder.`;
   $("#pc-ft").textContent = `Late = arrival delay ≥ 15 min (BTS standard) over operated flights with a known arrival time. Cancelled = share of scheduled flights. "Left late after a late incoming plane" = share of departures ≥ 15 min late when the same aircraft's previous flight landed ≥ 15 min late (same-aircraft connections). "Share of incoming delay passed on" = delay minutes carried into the next departure ÷ incoming late minutes. Airlines with < 200 flights in the selection are hidden.`;
   drawHeatTable(data);
@@ -518,7 +519,7 @@ function render(){
   toHash();
 }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
-$("#reset").onclick = () => { S = structuredClone(DEF); brushes = {}; render(); };
+$("#reset").onclick = () => { S = structuredClone(DEF); render(); };
 $("#copy").onclick = async () => { try { await navigator.clipboard.writeText(location.href); $("#copy").textContent = "Copied"; } catch(e) { $("#copy").textContent = "Copy the address bar"; } setTimeout(() => $("#copy").textContent = "Copy link", 1600); };
 $("#carAll").onclick = () => { S.car = null; render(); $("#carDD").open = true; };
 document.addEventListener("click", e => { const d = $("#carDD"); if (d.open && !d.contains(e.target)) d.open = false; });
@@ -527,5 +528,5 @@ $("#dowAll").onclick = () => { S.dow = d3.range(1,8); render(); };
 let rT, lastW = 0; const ro = new ResizeObserver(en => { const w = Math.round(en[0].contentRect.width); if (Math.abs(w - lastW) < 8) return; lastW = w; clearTimeout(rT); rT = setTimeout(() => M && T.cube && render(), 150); });
 fromHash();
 load().then(() => { ro.observe($("#main")); render(); window.__ready = true; }).catch(e => { $("#loading").textContent = "Could not load the data: " + e.message; });
-window.__S = () => S; window.__set = o => { S = Object.assign(structuredClone(DEF), o); brushes = {}; render(); };
+window.__S = () => S; window.__set = o => { S = Object.assign(structuredClone(DEF), o); render(); };
 }
