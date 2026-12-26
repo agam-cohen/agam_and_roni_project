@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Delay Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5f2,#121212);--card:light-dark(#ffffff,#1c1c1e);--ink:light-dark(#1d2127,#ebebeb);--muted:light-dark(#6a6f77,#a3a6ab);
+--line:light-dark(#e4e1db,#2e2e31);--soft:light-dark(#f1efeb,#26262a);--acc:#d9482b;--accsoft:light-dark(#fbe9e4,#3a231e);--ctx:light-dark(#b9bcc2,#55585e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+h1,h2,h3{margin:0;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.logo{width:30px;height:30px;border-radius:7px;background:var(--acc);display:grid;place-items:center;flex:none}
+header h1{font-size:19px;letter-spacing:-.01em}
+header .sub{font-size:13px;color:var(--muted)}
+nav.tabs{display:flex;gap:4px;margin-inline-start:auto;flex-wrap:wrap}
+nav.tabs button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:14px;min-height:40px}
+nav.tabs button[aria-selected=true]{background:var(--accsoft);border-color:var(--acc);color:var(--acc);font-weight:600}
+.hbtn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;cursor:pointer;font-size:13px;min-height:40px}
+.hbtn:hover,nav.tabs button:hover{border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+<header>
+  <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></div>
+  <div><h1>Flight Delay Explorer</h1><div class="sub">All US domestic flights, Jan–Dec 2024 · BTS On-Time Performance</div></div>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="airlines" aria-selected="true">1 · Which airline is reliable?</button>
+    <button role="tab" data-tab="snowball" aria-selected="false">2 · Does one late flight spoil the day?</button>
+    <button role="tab" data-tab="when" aria-selected="false">3 · When and where is the risk?</button>
+  </nav>
+  <button class="hbtn" id="copy">Copy link</button>
+  <button class="hbtn" id="reset">Reset</button>
+</header>
+
+<style>
+.fbar{position:sticky;top:61px;z-index:15;background:var(--card);border-bottom:1px solid var(--line);padding:8px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.fg{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fl{font-size:12px;font-weight:600;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:3px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:3px 7px;font-size:12.5px;cursor:pointer;min-height:30px}
+.chip[aria-pressed=true]{border-color:var(--acc);background:var(--accsoft);color:var(--acc);font-weight:600}
+details.dd{position:relative}
+details.dd summary{list-style:none;border:1px solid var(--line);border-radius:7px;padding:5px 10px;font-size:13.5px;cursor:pointer;min-height:34px;display:flex;align-items:center;gap:6px;background:var(--card)}
+details.dd summary::-webkit-details-marker{display:none}
+details.dd[open] summary{border-color:var(--acc)}
+details.dd .pop{position:absolute;top:calc(100% + 6px);inset-inline-start:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;width:340px;box-shadow:0 8px 28px rgba(0,0,0,.14);z-index:30}
+.fbar select,.tools select{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:5px 8px;font-size:13.5px;min-height:34px}
+.seg{display:inline-flex;gap:3px}
+.seg button{border:1px solid var(--line);background:var(--soft);border-radius:7px;padding:5px 9px;font-size:12.5px;cursor:pointer;min-height:32px;line-height:1.2}
+.seg button[aria-pressed=true]{background:var(--accsoft);border-color:var(--acc);color:var(--acc);font-weight:600}
+.mini{font-size:12px;color:var(--muted)}
+.linkbtn{border:0;background:none;color:var(--acc);font-size:12px;cursor:pointer;padding:2px 2px;min-height:28px}
+.tools{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin:10px 0 4px;padding:8px 10px;background:var(--soft);border-radius:9px}
+.tools .tg{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+main{padding:18px 20px 40px;display:grid;gap:16px;align-content:start;max-width:1440px;margin:0 auto}
+</style>
+<div class="fbar" id="fbar" aria-label="Filters that apply to every view">
+  <div class="fg"><span class="fl">Airlines</span>
+    <details class="dd" id="carDD"><summary id="carSum">All 15 airlines ▾</summary><div class="pop">
+      <div class="mini" style="margin-bottom:6px"><button class="linkbtn" id="carAll">select all</button> · click a name to add or remove it</div>
+      <div class="chips" id="carChips"></div></div></details></div>
+  <div class="fg"><span class="fl">Origin airport</span><select id="org" aria-label="Origin airport"></select></div>
+  <div class="fg"><span class="fl">Months</span><div class="chips" id="monChips"></div>
+    <button class="linkbtn" id="monAll">all</button><button class="linkbtn" id="monSum">summer</button><button class="linkbtn" id="monWin">winter</button></div>
+  <div class="fg"><span class="fl">Days</span><div class="chips" id="dowChips"></div><button class="linkbtn" id="dowAll">all</button></div>
+  <div class="mini" id="nSel" style="margin-inline-start:auto"></div>
+</div>
+<div id="x10" style="display:none;background:#fff3cd;color:#5c4400;border-bottom:1px solid #e9d38a;padding:8px 20px;font-size:13px"><b>10× scalability test.</b> Every aggregate table is loaded ten times (synthetic replicas), so every count is ten times larger while every rate stays the same. Remove <code>?scale=10</code> from the address to return to the real data.</div>
+<main id="main">
+  <div id="loading" style="padding:40px;background:var(--card);border:1px solid var(--line);border-radius:12px">Loading 7,079,061 flights (aggregated, 5 MB)… <span id="prog"></span></div>
+</main>
+<footer style="max-width:1440px;margin:0 auto;padding:0 20px 30px;font-size:12px;color:var(--muted)"><span id="perf"></span> · Data: U.S. DOT Bureau of Transportation Statistics, Reporting Carrier On-Time Performance 2024 · Visual Analytics course project, Ben-Gurion University · Agam Cohen and Roni London</footer>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px 14px}
+.card h2{font-size:18px;letter-spacing:-.01em}
+.card .meta{font-size:12.5px;color:var(--muted);margin-top:2px}
+.card .how{font-size:12.5px;color:var(--muted);margin-top:8px}
+.card .how b{color:var(--ink);font-weight:600}
+.card .foot{font-size:11.5px;color:var(--muted);margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:12px;color:var(--muted);margin-top:6px}
+.legend .sw{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-inline-end:5px}
+svg text{fill:var(--ink)}
+.ax text{fill:var(--muted);font-size:11px}.ax path,.ax line{stroke:var(--line)}
+.grid line{stroke:var(--line)}
+#tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;box-shadow:0 4px 18px rgba(0,0,0,.12);z-index:50;max-width:300px;display:none}
+#tip b{font-weight:600}
+table.ht{border-collapse:separate;border-spacing:2px;width:100%;font-size:12.5px}
+table.ht th{font-weight:600;font-size:11.5px;color:var(--muted);text-align:center;padding:4px;cursor:pointer;vertical-align:bottom}
+table.ht th.sorted{color:var(--acc)}
+table.ht td{text-align:center;padding:5px 4px;border-radius:4px;font-variant-numeric:tabular-nums}
+table.ht td.nm{text-align:start;font-weight:500;cursor:pointer;white-space:nowrap;padding-inline-end:10px}
+table.ht tr.hl td.nm{color:var(--acc)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+.scroll{overflow-x:auto}
+.daybars{display:grid;grid-template-columns:110px minmax(0,1fr) 54px;gap:3px 8px;font-size:12.5px;align-items:center;margin-top:8px}
+.daybars .b{height:14px;background:var(--acc);border-radius:3px}
+.daybars .v{text-align:end;font-variant-numeric:tabular-nums}
+</style>
+<div id="tip"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

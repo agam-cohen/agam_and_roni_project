@@ -1,0 +1,2 @@
+{"scale":"1x","load_ms":1473,"median_render_ms":{"airlines":25,"snowball":28,"when":33},"js_heap_MB":30,"rows":"1,229,391"}
+{"scale":"?scale=10","load_ms":1025,"median_render_ms":{"airlines":127,"snowball":205,"when":166},"js_heap_MB":222,"rows":"12,293,910"}

@@ -1,0 +1,258 @@
+{
+ "01_overview": {
+  "targets": [],
+  "scale": 2,
+  "perf": "1,229,391 aggregate rows in memory · this view computed and drawn in 11 ms"
+ },
+ "02_pc_profiles": {
+  "targets": [
+   {
+    "sel": "path[data-car='Southwest']",
+    "label": "Southwest drops to the bottom on both snowball measures",
+    "shape": "none",
+    "x": 81,
+    "y": 223.80099487304688,
+    "w": 1100,
+    "h": 275.3299865722656
+   }
+  ],
+  "scale": 2,
+  "perf": "1,229,391 aggregate rows in memory · this view computed and drawn in 91 ms"
+ },
+ "03_heat_table": {
+  "targets": [
+   {
+    "sel": "#ht tr[data-i='13']",
+    "label": "Southwest: 7th on lateness, last after a late incoming plane",
+    "shape": "box",
+    "x": 21,
+    "y": 524.5,
+    "w": 1278,
+    "h": 28.75
+   }
+  ],
+  "scale": 2,
+  "perf": "1,229,391 aggregate rows in memory · this view computed and drawn in 80 ms"
+ },
+ "04_spaghetti_airlines": {
+  "targets": [
+   {
+    "sel": "path[data-g='Southwest']",
+    "label": "Southwest: lowest at the 1st flight (6.7 %), +29 points by the 5th",
+    "shape": "none",
+    "x": 65,
+    "y": 301.05902099609375,
+    "w": 1086,
+    "h": 216.53594970703125
+   },
+   {
+    "sel": "path[data-g='Hawaiian']",
+    "label": "Hawaiian stays flat",
+    "shape": "none",
+    "x": 65,
+    "y": 465.98199462890625,
+    "w": 1086,
+    "h": 39.35003662109375
+   }
+  ],
+  "scale": 2,
+  "perf": "1,229,391 aggregate rows in memory · this view computed and drawn in 75 ms"
+ },
+ "05_spaghetti_first_flight": {
+  "targets": [
+   {
+    "sel": "#sp svg:nth-of-type(1)",
+    "label": "First flight on time: rises 13 → 33 %",
+    "shape": "box",
+    "x": 19,
+    "y": 168.75,
+    "w": 310,
+    "h": 280
+   },
+   {
+    "sel": "#sp svg:nth-of-type(3)",
+    "label": "First flight 1–3 h late: falls 79 → 51 %",
+    "shape": "box",
+    "x": 667,
+    "y": 168.75,
+    "w": 310,
+    "h": 280
+   }
+  ],
+  "scale": 2,
+  "perf": "1,229,391 aggregate rows in memory · this view computed and drawn in 49 ms"
+ },
+ "06_spaghetti_months": {
+  "targets": [
+   {
+    "sel": "path[data-g='Jul']",
+    "label": "July: +32 points by the 7th flight",
+    "shape": "none",
+    "x": 65,
+    "y": 223.208984375,
+    "w": 1086,
+    "h": 331.541015625
+   },
+   {
+    "sel": "path[data-g='Feb']",
+    "label": "February: +12",
+    "shape": "none",
+    "x": 65,
+    "y": 432.4100341796875,
+    "w": 1086,
+    "h": 122.3399658203125
+   }
+  ],
+  "scale": 2,
+  "perf": "1,229,391 aggregate rows in memory · this view computed and drawn in 39 ms"
+ },
+ "07_propagation": {
+  "targets": [
+   {
+    "sel": "[data-cell='6'] rect",
+    "label": "15–29 min late, <30 min on the ground: 98 %",
+    "shape": "box",
+    "x": 111,
+    "y": 129.5,
+    "w": 84,
+    "h": 36
+   },
+   {
+    "sel": "[data-cell='10'] rect",
+    "label": "same delay, 90–119 min: 15 %",
+    "shape": "box",
+    "x": 455,
+    "y": 129.5,
+    "w": 84,
+    "h": 36
+   }
+  ],
+  "scale": 2,
+  "perf": "1,229,391 aggregate rows in memory · this view computed and drawn in 42 ms"
+ },
+ "08_hour_day": {
+  "targets": [
+   {
+    "sel": "rect[data-hm='Fri-20']",
+    "label": "Friday 20:00: 35.1 %",
+    "shape": "box",
+    "x": 1042,
+    "y": 294.75,
+    "w": 45.75,
+    "h": 28.5
+   },
+   {
+    "sel": "rect[data-hm='Mon-6']",
+    "label": "06:00: 7.7 % over all days",
+    "shape": "box",
+    "x": 380.5,
+    "y": 174.75,
+    "w": 45.75,
+    "h": 28.5
+   }
+  ],
+  "scale": 2,
+  "perf": "1,229,391 aggregate rows in memory · this view computed and drawn in 51 ms"
+ },
+ "09_hour_airline": {
+  "targets": [
+   {
+    "sel": "rect[data-hm='Southwest-6']",
+    "label": "Southwest 06:00: 4.7 %",
+    "shape": "box",
+    "x": 380.5,
+    "y": 454.75,
+    "w": 45.75,
+    "h": 26.5
+   },
+   {
+    "sel": "rect[data-hm='Southwest-22']",
+    "label": "22:00: 45.1 %",
+    "shape": "box",
+    "x": 1136.5,
+    "y": 454.75,
+    "w": 45.75,
+    "h": 26.5
+   }
+  ],
+  "scale": 2,
+  "perf": "1,229,391 aggregate rows in memory · this view computed and drawn in 51 ms"
+ },
+ "10_map": {
+  "targets": [
+   {
+    "sel": "circle[data-ap='BWI']",
+    "label": "BWI 28.6 %",
+    "shape": "ring",
+    "x": 770.5662841796875,
+    "y": 287.81640625,
+    "w": 33.70294189453125,
+    "h": 33.7030029296875
+   },
+   {
+    "sel": "circle[data-ap='HNL']",
+    "label": "HNL 13.7 %",
+    "shape": "ring",
+    "x": 250.89739990234375,
+    "y": 558.1024169921875,
+    "w": 26.631622314453125,
+    "h": 26.6317138671875
+   },
+   {
+    "sel": "circle[data-ap='DFW']",
+    "label": "DFW 27.5 %",
+    "shape": "ring",
+    "x": 430.4804992675781,
+    "y": 438.701171875,
+    "w": 60.11273193359375,
+    "h": 60.11279296875
+   }
+  ],
+  "scale": 2,
+  "perf": "1,229,391 aggregate rows in memory · this view computed and drawn in 48 ms"
+ },
+ "11_calendar_all": {
+  "targets": [
+   {
+    "sel": "rect[data-doy='201']",
+    "label": "19 July: 16.5 % cancelled",
+    "shape": "box",
+    "x": 691,
+    "y": 234.75,
+    "w": 22,
+    "h": 22
+   },
+   {
+    "sel": "rect[data-doy='15']",
+    "label": "15 January: 15.9 %",
+    "shape": "box",
+    "x": 93,
+    "y": 142.75,
+    "w": 22,
+    "h": 22
+   }
+  ],
+  "scale": 2,
+  "perf": "1,229,391 aggregate rows in memory · this view computed and drawn in 66 ms"
+ },
+ "12_calendar_delta": {
+  "targets": [
+   {
+    "sel": "rect[data-doy='201']",
+    "label": "Delta 19–22 July: 38–47 % cancelled",
+    "shape": "box",
+    "x": 691,
+    "y": 234.75,
+    "w": 22,
+    "h": 22
+   }
+  ],
+  "scale": 2,
+  "perf": "1,229,391 aggregate rows in memory · this view computed and drawn in 40 ms"
+ },
+ "13_scale_10x": {
+  "targets": [],
+  "scale": 2,
+  "perf": "12,293,910 aggregate rows in memory · this view computed and drawn in 207 ms"
+ }
+}
