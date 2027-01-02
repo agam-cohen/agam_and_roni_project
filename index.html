@@ -10,7 +10,7 @@
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#f6f5f2,#121212);--card:light-dark(#ffffff,#1c1c1e);--ink:light-dark(#1d2127,#ebebeb);--muted:light-dark(#6a6f77,#a3a6ab);
---line:light-dark(#e4e1db,#2e2e31);--soft:light-dark(#f1efeb,#26262a);--acc:#d9482b;--accsoft:light-dark(#fbe9e4,#3a231e);--ctx:light-dark(#b9bcc2,#55585e)}
+--line:light-dark(#e4e1db,#2e2e31);--soft:light-dark(#f1efeb,#26262a);--acc:#d9482b;--accsoft:light-dark(#fbe9e4,#3a231e);--ctx:light-dark(#b9bcc2,#55585e);--ctx2:light-dark(#8e939b,#7b7f86)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
@@ -26,9 +26,9 @@ header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 20px
 header h1{font-size:19px;letter-spacing:-.01em}
 header .sub{font-size:13px;color:var(--muted)}
 nav.tabs{display:flex;gap:4px;margin-inline-start:auto;flex-wrap:wrap}
-nav.tabs button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:14px;min-height:40px}
+nav.tabs button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 11px;cursor:pointer;font-size:14px;min-height:40px;white-space:nowrap}
 nav.tabs button[aria-selected=true]{background:var(--accsoft);border-color:var(--acc);color:var(--acc);font-weight:600}
-.hbtn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;cursor:pointer;font-size:13px;min-height:40px}
+.hbtn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px;min-height:34px}
 .hbtn:hover,nav.tabs button:hover{border-color:var(--acc)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 </style>
@@ -37,11 +37,10 @@ nav.tabs button[aria-selected=true]{background:var(--accsoft);border-color:var(-
   <div><h1>Flight Delay Explorer</h1><div class="sub">All US domestic flights, Jan–Dec 2024 · BTS On-Time Performance</div></div>
   <nav class="tabs" role="tablist" id="tabs">
     <button role="tab" data-tab="airlines" aria-selected="true">1 · Which airline is reliable?</button>
-    <button role="tab" data-tab="snowball" aria-selected="false">2 · Does one late flight spoil the day?</button>
-    <button role="tab" data-tab="when" aria-selected="false">3 · When and where is the risk?</button>
+    <button role="tab" data-tab="snowball" aria-selected="false">2 · Does a delay snowball?</button>
+    <button role="tab" data-tab="when" aria-selected="false">3 · When and where?</button>
+    <button role="tab" data-tab="trip" aria-selected="false">4 · Plan my round trip</button>
   </nav>
-  <button class="hbtn" id="copy">Copy link</button>
-  <button class="hbtn" id="reset">Reset</button>
 </header>
 
 <style>
@@ -72,16 +71,28 @@ main{padding:18px 20px 40px;display:grid;gap:16px;align-content:start;max-width:
       <div class="mini" style="margin-bottom:6px"><button class="linkbtn" id="carAll">select all</button> · click a name to add or remove it</div>
       <div class="chips" id="carChips"></div></div></details></div>
   <div class="fg"><span class="fl">Origin airport</span><select id="org" aria-label="Origin airport"></select></div>
-  <div class="fg"><span class="fl">Months</span><div class="chips" id="monChips"></div>
-    <button class="linkbtn" id="monAll">all</button><button class="linkbtn" id="monSum">summer</button><button class="linkbtn" id="monWin">winter</button></div>
-  <div class="fg"><span class="fl">Days</span><div class="chips" id="dowChips"></div><button class="linkbtn" id="dowAll">all</button></div>
-  <div class="mini" id="nSel" style="margin-inline-start:auto"></div>
+  <div class="fg datebox"><span class="fl">Your travel dates</span>
+    <input type="date" id="d0" min="2024-01-01" max="2024-12-31" aria-label="First day"><span class="mini">to</span>
+    <input type="date" id="d1" min="2024-01-01" max="2024-12-31" aria-label="Last day">
+    <span class="fl">flexible by</span><span id="flexSeg"></span>
+    <select id="preset" aria-label="Quick date picks"></select></div>
+  <div class="mini" id="winTxt" style="margin-inline-start:auto"></div>
+  <button class="hbtn" id="copy">Copy link</button><button class="hbtn" id="reset">Reset</button>
 </div>
 <div id="x10" style="display:none;background:#fff3cd;color:#5c4400;border-bottom:1px solid #e9d38a;padding:8px 20px;font-size:13px"><b>10× scalability test.</b> Every aggregate table is loaded ten times (synthetic replicas), so every count is ten times larger while every rate stays the same. Remove <code>?scale=10</code> from the address to return to the real data.</div>
+<section class="steps" id="steps" aria-label="How to use this tool">
+  <div class="steps-h"><b>How to use this tool</b> <span class="mini">four steps, about two minutes</span><button class="linkbtn" id="stepsX">hide</button></div>
+  <ol>
+    <li><span class="n">1</span><div><b>Set your travel dates</b><br><span class="mini">and how flexible you are (± days). Optional: airline and airport. Every view follows these filters.</span></div></li>
+    <li><span class="n">2</span><div><b>Read the answer box</b><br><span class="mini">each question starts with the answer for your selection.</span></div></li>
+    <li><span class="n">3</span><div><b>Check it in the charts</b><br><span class="mini">colours are grades, from <i class="gs" style="background:#fef0d9"></i> almost never late to <i class="gs" style="background:#d7301f"></i> very often late. Hover for exact values.</span></div></li>
+    <li><span class="n">4</span><div><b>Go through the questions</b><br><span class="mini"><button class="linkbtn" data-go="airlines">1 airline</button> → <button class="linkbtn" data-go="snowball">2 snowball</button> → <button class="linkbtn" data-go="when">3 when and where</button> → <button class="linkbtn" data-go="trip">4 plan your round trip</button></span></div></li>
+  </ol>
+</section>
 <main id="main">
-  <div id="loading" style="padding:40px;background:var(--card);border:1px solid var(--line);border-radius:12px">Loading 7,079,061 flights (aggregated, 5 MB)… <span id="prog"></span></div>
+  <div id="loading" style="padding:40px;background:var(--card);border:1px solid var(--line);border-radius:12px">Loading 7,079,061 flights (aggregated by day, 8 MB)… <span id="prog"></span></div>
 </main>
-<footer style="max-width:1440px;margin:0 auto;padding:0 20px 30px;font-size:12px;color:var(--muted)"><span id="perf"></span> · Data: U.S. DOT Bureau of Transportation Statistics, Reporting Carrier On-Time Performance 2024 · Visual Analytics course project, Ben-Gurion University · Agam Cohen and Roni London</footer>
+<footer style="max-width:1440px;margin:0 auto;padding:0 20px 30px;font-size:12px;color:var(--muted)"><button class="linkbtn" id="stepsBtn" style="display:none">Show “How to use”</button> <span id="perf"></span> · Data: U.S. DOT Bureau of Transportation Statistics, Reporting Carrier On-Time Performance 2024 · Visual Analytics course project, Ben-Gurion University · Agam Cohen and Roni London</footer>
 
 <style>
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px 14px}
@@ -109,6 +120,40 @@ table.ht tr.hl td.nm{color:var(--acc)}
 .daybars{display:grid;grid-template-columns:110px minmax(0,1fr) 54px;gap:3px 8px;font-size:12.5px;align-items:center;margin-top:8px}
 .daybars .b{height:14px;background:var(--acc);border-radius:3px}
 .daybars .v{text-align:end;font-variant-numeric:tabular-nums}
+.fbar input[type=date]{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:4px 8px;font:inherit;font-size:13.5px;min-height:34px;color:inherit}
+.fbar.dim .datebox{opacity:.45}
+.steps{max-width:1440px;margin:14px auto 0;padding:0 20px}
+.steps-h{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}.steps-h .linkbtn{margin-inline-start:auto}
+.steps ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.steps li{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.35}
+.steps .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.gs{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;border:1px solid #d8d2c8}
+.answer{background:linear-gradient(135deg,var(--accsoft),var(--card) 70%);border:1px solid var(--line);border-inline-start:5px solid var(--acc);border-radius:12px;padding:14px 18px}
+.ans-h{font-size:17px;font-weight:650;display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.ans-i{width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:14px;flex:none}
+.answer ul{margin:0 0 6px;padding-inline-start:20px;display:grid;gap:5px;font-size:14.5px}
+.gb{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid rgba(0,0,0,.08);line-height:1.5;vertical-align:1px}
+.cmp{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}.cmp small{color:var(--muted)}
+ol.look{margin:8px 0 2px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;counter-reset:lk}
+ol.look li{counter-increment:lk;font-size:13px;color:var(--ink);display:flex;gap:7px;align-items:baseline}
+ol.look li::before{content:counter(lk);flex:none;width:19px;height:19px;border-radius:50%;border:1.5px solid var(--acc);color:var(--acc);font-size:11px;font-weight:700;display:grid;place-items:center}
+.glg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
+.glg-t{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-inline-end:4px}
+.gp{display:inline-flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 11px 4px 5px;font-size:12.5px;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.gp i{display:inline-block;width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,.1);flex:none}
+.gp b{font-weight:600}.gp small{color:var(--muted);font-size:11.5px}
+.gp.few i{background:repeating-linear-gradient(45deg,var(--soft) 0 3px,var(--line) 3px 6px)}
+.legend{display:block}
+.trip{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:18px;margin-top:10px;align-items:start}
+@media (max-width:900px){.trip{grid-template-columns:1fr}}
+.tripform input[type=date]{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:4px 8px;font:inherit;font-size:13.5px;min-height:34px;color:inherit}
+.mcal{margin-bottom:10px}.mcal-h{font-weight:600;font-size:13px;margin-bottom:4px}
+.mcal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.mcal-w{font-size:10.5px;color:var(--muted);text-align:center}
+.mcal-d{position:relative;border:1px solid transparent;border-radius:6px;min-height:34px;padding:3px 0 6px;font-size:12px;cursor:pointer;opacity:.5}
+.mcal-d.in{opacity:1;border-color:#b8b1a6}.mcal-d.sel{outline:2.5px solid var(--acc);outline-offset:1px;opacity:1}
+.mcal-d i{position:absolute;left:4px;bottom:3px;height:2.5px;background:currentColor;opacity:.55;border-radius:2px;max-width:calc(100% - 8px)}
+.grp{font-weight:600;font-size:13.5px}
 </style>
 <div id="tip"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>

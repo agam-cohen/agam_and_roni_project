@@ -18,7 +18,11 @@ META = json.loads((ROOT / "data/meta.json").read_text()); NM = META["names"]
 def load(name):
     raw = gzip.decompress((ROOT / f"data/{name}.bin").read_bytes()); t = META["tables"][name]
     return pd.DataFrame({c["c"]: np.frombuffer(raw, dtype=c["t"], count=c["n"], offset=c["o"]) for c in t["cols"]}).astype("int64")
-cube, legs, prop, daily = (load(n) for n in ("cube", "legs", "prop", "daily"))
+day, hour, legs, prop = (load(n) for n in ("day", "hour", "legs", "prop"))
+DATES = pd.date_range("2024-01-01", "2024-12-31")
+hour["dow"] = DATES.dayofweek.values[hour.doy - 1] + 1
+cube, daily = day, day
+OR4 = ["#fef0d9","#fdcc8a","#fc8d59","#d7301f"]
 INK, GREY, RED, GREEN = "#2b2b2b", "#9a9a9a", "#a3241b", "#2f7d32"
 ORRD = plt.get_cmap("OrRd"); PUBU = plt.get_cmap("PuBu"); DARK2 = plt.get_cmap("Dark2").colors
 
@@ -144,7 +148,7 @@ fig.savefig(OUT / "task2_snowball.png", facecolor=fig.get_facecolor()); plt.clos
 fig, bg = frame("TASK 3  DESIGN SPACE: WHEN AND WHERE IS THE RISK HIGHEST?",
                 "% of departures 15+ min late by hour, weekday, month, airline and airport · % cancelled per day",
                 "Justification: the pattern is two-dimensional (hour × weekday, place × volume), so position and colour must share one view.")
-hd = cube.groupby(["dow", "dep_hour"])[["d15", "dn"]].sum(); hd = (100 * hd.d15 / hd.dn).unstack()
+hd = hour.groupby(["dow", "dep_hour"])[["d15", "dn"]].sum(); hd = (100 * hd.d15 / hd.dn).unstack()
 panel(bg, .03, .29, "REJECTED A", "Radial clock + multi-line chart\n(one line per weekday)")
 ax = fig.add_axes([.08, .52, .19, .21], projection="polar"); th = np.linspace(0, 2 * np.pi, 24, endpoint=False)
 for d in range(1, 8): ax.plot(np.append(th, th[0]), np.append(hd.loc[d].fillna(0), hd.loc[d].fillna(0).iloc[0]), color=GREY, lw=.9)
@@ -178,4 +182,36 @@ for k, r in dd.iterrows():
 ax.set_xlim(0, 53); ax.set_ylim(-7, 1); ax.set_title("calendar (19 July)", fontsize=9.5, pad=1)
 bullets(bg, .675, .255, ["cells + marginal bars: hour effect", "  visible before reading cells", "map like the Red Alert example", "calendar keeps the weekly rhythm"], good=True)
 fig.savefig(OUT / "task3_when_where.png", facecolor=fig.get_facecolor()); plt.close(fig)
+
+# ---------------------------------------------------------------- Task 4
+fig, bg = frame("TASK 4  DESIGN SPACE: WHEN SHOULD I FLY OUT AND BACK?",
+                "Example: from ATL around Tue 20 Aug 2024, flexible by 3 days · departures by day and hour · load = scheduled departures",
+                "Justification: the choice is a day AND an hour, so both must be visible together, with the day's place in its month.")
+A0 = META["origins"].index("ATL"); hh = hour[(hour.oi == A0) & hour.doy.between(230, 236)].groupby(["doy", "dep_hour"])[["f", "dn", "d15"]].sum().reset_index()
+hh["v"] = np.where(hh.dn >= 15, 100 * hh.d15 / hh.dn.clip(lower=1), np.nan)
+panel(bg, .03, .29, "REJECTED A", "One line per day\n(% late by hour)")
+ax = mini(fig, [.065, .45, .23, .26])
+for k, gdf in hh.groupby("doy"): ax.plot(gdf.dep_hour, gdf.v, color=INK if k == 233 else GREY, lw=2 if k == 233 else .9)
+ax.set_xlim(5, 23); ax.set_xlabel("hour", fontsize=9); ax.set_ylabel("% late", fontsize=9); ax.set_title("7 days = 7 tangled lines", fontsize=10, loc="left")
+bullets(bg, .045, .33, ["lines cross and hide each other", "load (busy hours) needs", "  a second axis", "no sense of the month"])
+panel(bg, .345, .29, "REJECTED B", "One recommendation\n(a single best time)")
+bg.text(.49, .60, "Best time:\nTue 20 Aug, 07:00", fontsize=22, ha="center", va="center", color=INK)
+bg.text(.49, .50, "2 % late", fontsize=15, ha="center", color="#555")
+bullets(bg, .36, .33, ["hides the day before / after", "no trade-off between a better", "  day and a better hour", "a black box the user must trust"])
+panel(bg, .66, .31, "SELECTED DESIGN", "Month calendar + day × hour grid\n(per airport, outbound and return)", selected=True)
+ax = mini(fig, [.675, .43, .09, .28]); ax.axis("off")
+dd = day[(day.oi == A0)].groupby("doy")[["dn", "d15"]].sum(); fd = 214
+for k in range(214, 245):
+    dt = DATES[k - 1]; wk = (k - fd + 3) // 7; r = dn = dd.loc[k]; v = 100 * r.d15 / r.dn
+    ax.add_patch(Rectangle((dt.dayofweek, -wk), .9, .9, color=OR4[0 if v < 10 else 1 if v < 20 else 2 if v < 30 else 3], ec=RED if k == 233 else "none", lw=1.6))
+ax.set_xlim(0, 7); ax.set_ylim(-5, 1); ax.set_title("Aug", fontsize=10, pad=1)
+ax = mini(fig, [.775, .43, .18, .28]); ax.axis("off")
+for _, r in hh.iterrows():
+    if r.dep_hour < 5: continue
+    c = "#eeeeee" if np.isnan(r.v) else OR4[0 if r.v < 10 else 1 if r.v < 20 else 2 if r.v < 30 else 3]
+    ax.add_patch(Rectangle((r.dep_hour, -(r.doy - 230)), .9, .85, color=c, ec=RED if r.doy == 233 else "none", lw=.6))
+ax.text(7.45, -(233 - 230) + .2, "★", fontsize=9, ha="center")
+ax.set_xlim(5, 24); ax.set_ylim(-6.2, 1); ax.set_title("17–23 Aug × hour", fontsize=10, pad=1)
+bullets(bg, .675, .33, ["day AND hour in one view", "your date outlined, ★ = best", "calendar shows the month", "grades + load in a tooltip"], good=True)
+fig.savefig(OUT / "task4_trip.png", facecolor=fig.get_facecolor()); plt.close(fig)
 print("done")

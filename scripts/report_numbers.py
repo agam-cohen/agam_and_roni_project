@@ -12,16 +12,22 @@ def load(name):
     t = META["tables"][name]
     return pd.DataFrame({c["c"]: np.frombuffer(raw, dtype=c["t"], count=c["n"], offset=c["o"]) for c in t["cols"]}).astype("int64")
 
-cube, legs, prop, daily = (load(n) for n in ("cube", "legs", "prop", "daily"))
+day, hour, legs, prop = (load(n) for n in ("day", "hour", "legs", "prop"))
+# month and weekday are derived from the day of year (2024-01-01 was a Monday)
+DATES = pd.date_range("2024-01-01", "2024-12-31")
+for t in (day, hour, legs, prop):
+    t["month"] = DATES.month.values[t.doy - 1]; t["dow"] = DATES.dayofweek.values[t.doy - 1] + 1
+cube = hour.rename(columns={"dep_hour": "dep_hour"})
+daily = day
 NM = META["names"]; ORG = META["origins"]
 out = []
 def say(k, v): out.append(f"| {k} | {v} |")
 pct = lambda a, b: round(100 * a / b, 1)
 
 say("scheduled flights", f"{cube.f.sum():,}"); say("cancelled %", pct(cube.cx.sum(), cube.f.sum()))
-say("departures 15+ late %", pct(cube.d15.sum(), cube.dn.sum())); say("arrivals 15+ late %", pct(cube.a15.sum(), cube.an.sum()))
+say("departures 15+ late %", pct(cube.d15.sum(), cube.dn.sum())); say("arrivals 15+ late %", pct(day.a15.sum(), day.an.sum()))
 # airlines
-g = cube.groupby("ci").sum()
+g = day.groupby("ci").sum()
 pg = prop[prop.pb >= 1].groupby("ci").sum()
 A = pd.DataFrame({"name": [NM[i] for i in g.index], "a15": 100*g.a15/g.an, "a60": 100*g.a60/g.an, "cx": 100*g.cx/g.f,
                   "mean": g.asum/g.an, "snow": 100*pg.d15/pg.n, "pass": 100*pg.car/pg.ins, "flights": g.f})

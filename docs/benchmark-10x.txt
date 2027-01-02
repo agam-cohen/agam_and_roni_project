@@ -1,2 +1,2 @@
-{"scale":"1x","load_ms":1473,"median_render_ms":{"airlines":25,"snowball":28,"when":33},"js_heap_MB":30,"rows":"1,229,391"}
-{"scale":"?scale=10","load_ms":1025,"median_render_ms":{"airlines":127,"snowball":205,"when":166},"js_heap_MB":222,"rows":"12,293,910"}
+{"scale":"1x","load_ms":1813,"median_render_ms":{"airlines":21,"snowball":65,"when":65,"trip":25,"airlines, 2-week window":7,"snowball, 2-week window":13},"js_heap_MB":47,"rows":"3,453,221"}
+{"scale":"?scale=10","load_ms":2017,"median_render_ms":{"airlines":67,"snowball":463,"when":359,"trip":33,"airlines, 2-week window":10,"snowball, 2-week window":37},"js_heap_MB":413,"rows":"34,532,210"}

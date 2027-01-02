@@ -2,22 +2,22 @@
 Step 2 - build the compact, additive tables that the website reads.
 
 Input : data/work/flights_2024.pkl  (from pipeline/build_data.py)
-Output: data/cube.bin, data/legs.bin, data/prop.bin, data/daily.bin, data/meta.json
+Output: data/day.bin, data/hour.bin, data/legs.bin, data/prop.bin, data/meta.json
 
 Every table stores counts and sums only (never averages), so any combination
 of filters in the browser is an exact re-aggregation.
 
-  cube  : airline x origin(top 40 + other) x month x weekday x departure hour
+  day   : day of year x airline x origin(top 40 + other)
           flights, cancelled, departures with known delay, departures 15+ late,
           arrivals with known delay, arrivals 15+ late, arrivals 60+ late, sum of arrival delay
-  legs  : airline x origin x month x weekday x aircraft's n-th flight of the day (1..8+)
-          x lateness of that aircraft's first departure of the day
+  hour  : day x airline x origin x scheduled departure hour   flights, cancelled, departures, departures 15+ late
+  legs  : day x airline x origin x aircraft's n-th flight of the day (1..8+) x lateness of its first departure
           departures, departures 15+ late, sum of departure delay
-  prop  : airline x origin x month x weekday x previous-arrival-delay bin x ground-time bin
+  prop  : day x airline x origin x previous-arrival-delay bin x ground-time bin
           connections, next departures 15+ late, incoming late minutes, minutes carried on
-  daily : day of year x airline x origin   flights, cancelled, departures, departures 15+ late
+All tables are sorted by day, and meta.json stores the first row of every day, so a date range is one slice.
 
-Binary layout: each column is a little-endian typed array (uint8/uint16/int32),
+Binary layout: each column is a little-endian typed array (the smallest of uint8/uint16/int32 that fits),
 4-byte aligned, the whole file gzip-compressed; column offsets are in meta.json.
 """
 import gzip, json, sys
@@ -44,13 +44,25 @@ COORDS = {"ATL": (33.64, -84.43), "DFW": (32.90, -97.04), "DEN": (39.86, -104.67
           "IAD": (38.95, -77.46), "SJC": (37.36, -121.93), "MSY": (29.99, -90.26), "MCI": (39.30, -94.71)}
 
 
+CITY = {"ATL": "Atlanta", "DFW": "Dallas/Fort Worth", "DEN": "Denver", "ORD": "Chicago O'Hare", "CLT": "Charlotte",
+        "LAX": "Los Angeles", "PHX": "Phoenix", "LAS": "Las Vegas", "SEA": "Seattle", "LGA": "New York LaGuardia",
+        "MCO": "Orlando", "BOS": "Boston", "DCA": "Washington Reagan", "SFO": "San Francisco", "DTW": "Detroit",
+        "EWR": "Newark", "MSP": "Minneapolis", "JFK": "New York JFK", "IAH": "Houston Bush", "SLC": "Salt Lake City",
+        "MIA": "Miami", "PHL": "Philadelphia", "BNA": "Nashville", "BWI": "Baltimore", "SAN": "San Diego",
+        "FLL": "Fort Lauderdale", "AUS": "Austin", "MDW": "Chicago Midway", "TPA": "Tampa", "DAL": "Dallas Love Field",
+        "STL": "St. Louis", "HNL": "Honolulu", "RDU": "Raleigh-Durham", "PDX": "Portland", "HOU": "Houston Hobby",
+        "SMF": "Sacramento", "IAD": "Washington Dulles", "SJC": "San Jose", "MSY": "New Orleans", "MCI": "Kansas City"}
+
+
 def tables(d):
+    """Every table is keyed by day of year (doy) and sorted by it, so a date range is one contiguous slice."""
     top = d["origin"].value_counts().index[:40].tolist()
     origins = top + ["OTHER"]
     d["o"] = np.where(d["origin"].isin(top), d["origin"].astype(str), "OTHER")
     carriers = sorted(d["carrier"].astype(str).unique())
     d["ci"] = d["carrier"].astype(str).map({c: i for i, c in enumerate(carriers)}).astype("int16")
     d["oi"] = d["o"].map({a: i for i, a in enumerate(origins)}).astype("int16")
+    d["doy"] = pd.to_datetime(d["date"]).dt.dayofyear.astype("int16")
     op = d["cancelled"] == 0
     d["dep15i"] = (d["dep_delay"] >= 15).astype("int32")
     d["arr15i"] = (d["arr_delay"] >= 15).astype("int32")
@@ -60,15 +72,17 @@ def tables(d):
     d["arrsum"] = d["arr_delay"].fillna(0).round().astype("int64")
     d["depsum"] = d["dep_delay"].fillna(0).round().astype("int64")
 
-    cube = d.groupby(["ci", "oi", "month", "dow", "dep_hour"], observed=True).agg(
+    day = d.groupby(["doy", "ci", "oi"], observed=True).agg(
         f=("ci", "size"), cx=("cancelled", "sum"), dn=("depn", "sum"), d15=("dep15i", "sum"),
         an=("arrn", "sum"), a15=("arr15i", "sum"), a60=("arr60i", "sum"), asum=("arrsum", "sum")).reset_index()
+    hour = d.groupby(["doy", "ci", "oi", "dep_hour"], observed=True).agg(
+        f=("ci", "size"), cx=("cancelled", "sum"), dn=("depn", "sum"), d15=("dep15i", "sum")).reset_index()
 
     x = d[op & d["leg"].notna() & d["dep_delay"].notna()].copy()
     x["L"] = np.minimum(x["leg"], 8).astype("int16")
     fd = x["first_dep_delay"]
     x["fb"] = np.select([fd.isna(), fd < 15, fd < 60, fd < 180], [4, 0, 1, 2], 3).astype("int16")
-    legs = x.groupby(["ci", "oi", "month", "dow", "L", "fb"], observed=True).agg(
+    legs = x.groupby(["doy", "ci", "oi", "L", "fb"], observed=True).agg(
         n=("ci", "size"), d15=("dep15i", "sum"), dsum=("depsum", "sum")).reset_index()
 
     y = x[x["prev_arr_delay"].notna() & x["turn_buffer"].notna() & (x["turn_buffer"] > 0)].copy()
@@ -78,42 +92,37 @@ def tables(d):
     late_in = pa.clip(lower=0)
     y["ins"] = late_in.round().astype("int64")
     y["car"] = np.minimum(late_in, y["dep_delay"].clip(lower=0)).round().astype("int64")
-    prop = y.groupby(["ci", "oi", "month", "dow", "pb", "bb"], observed=True).agg(
+    prop = y.groupby(["doy", "ci", "oi", "pb", "bb"], observed=True).agg(
         n=("ci", "size"), d15=("dep15i", "sum"), ins=("ins", "sum"), car=("car", "sum")).reset_index()
-
-    d["doy"] = pd.to_datetime(d["date"]).dt.dayofyear.astype("int16")
-    daily = d.groupby(["doy", "ci", "oi"], observed=True).agg(
-        f=("ci", "size"), cx=("cancelled", "sum"), dn=("depn", "sum"), d15=("dep15i", "sum")).reset_index()
     meta = dict(N=int(len(d)), carriers=carriers, origins=origins, ops=int(op.sum()), conn=int(len(y)), legs_n=int(len(x)))
-    return dict(cube=cube, legs=legs, prop=prop, daily=daily), meta
+    T = dict(day=day, hour=hour, legs=legs, prop=prop)
+    for k in T: T[k] = T[k].sort_values(list(T[k].columns[:list(T[k].columns).index("doy") + 1]) + [c for c in T[k].columns if c in ("ci", "oi")]).reset_index(drop=True)
+    return T, meta
 
 
-def pack(df, name, cols):
+def pack(df, name, key_cols):
+    """Pack every column as the smallest unsigned/signed type that holds it; add a per-day row index."""
     man, buf = [], b""
-    for c, dt in cols:
+    for c in df.columns:
         a = df[c].to_numpy()
-        assert np.iinfo(dt).min <= a.min() and a.max() <= np.iinfo(dt).max, (name, c)
+        dt = next(t for t in ("uint8", "uint16", "int32") if np.iinfo(t).min <= a.min() and a.max() <= np.iinfo(t).max)
         buf += b"\0" * ((-len(buf)) % 4)
-        man.append(dict(c=c, t=np.dtype(dt).name, o=len(buf), n=len(a)))
+        man.append(dict(c=c, t=dt, o=len(buf), n=len(a)))
         buf += a.astype(dt).tobytes()
     (OUT / f"{name}.bin").write_bytes(gzip.compress(buf, 9))
-    return dict(rows=len(df), cols=man, bytes=len(buf))
+    doy = df["doy"].to_numpy()
+    start = np.searchsorted(doy, np.arange(1, 368)).tolist()   # rows of day k are start[k-1] .. start[k]-1
+    return dict(rows=len(df), cols=man, bytes=len(buf), start=start)
 
 
 if __name__ == "__main__":
     T, meta = tables(pd.read_pickle(SRC))
-    u8, u16, i32 = "uint8", "uint16", "int32"
-    M = {"cube": pack(T["cube"].sort_values(["ci", "oi", "month", "dow", "dep_hour"]), "cube",
-                      [("ci", u8), ("oi", u8), ("month", u8), ("dow", u8), ("dep_hour", u8), ("f", u16), ("cx", u16),
-                       ("dn", u16), ("d15", u16), ("an", u16), ("a15", u16), ("a60", u16), ("asum", i32)]),
-         "legs": pack(T["legs"], "legs", [("ci", u8), ("oi", u8), ("month", u8), ("dow", u8), ("L", u8), ("fb", u8),
-                                          ("n", u16), ("d15", u16), ("dsum", i32)]),
-         "prop": pack(T["prop"], "prop", [("ci", u8), ("oi", u8), ("month", u8), ("dow", u8), ("pb", u8), ("bb", u8),
-                                          ("n", u16), ("d15", u16), ("ins", i32), ("car", i32)]),
-         "daily": pack(T["daily"], "daily", [("doy", u16), ("ci", u8), ("oi", u8), ("f", u16), ("cx", u16),
-                                             ("dn", u16), ("d15", u16)])}
+    M = {k: pack(v, k, None) for k, v in T.items()}
     meta["names"] = [NAMES[c] for c in meta["carriers"]]
     meta["coords"] = {k: list(v) for k, v in COORDS.items()}
+    meta["city"] = CITY
     meta["tables"] = M
+    for old in ("cube", "daily"):
+        (OUT / f"{old}.bin").unlink(missing_ok=True)
     (OUT / "meta.json").write_text(json.dumps(meta))
-    print({k: v["rows"] for k, v in M.items()})
+    print({k: (v["rows"], v["bytes"]) for k, v in M.items()})
